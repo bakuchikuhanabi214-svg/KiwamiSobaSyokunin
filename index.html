@@ -796,6 +796,44 @@ const NEW_HOME = 'https://soba.emojiclash.com/';
   }
   async function waitFb(){ for (let i=0; i<25 && fbState === 'loading'; i++) await new Promise(r => setTimeout(r, 200)); return fbState === 'ready'; }
   const TS = () => firebase.database.ServerValue.TIMESTAMP;
+  // ---- アクセス集計（soba/stats） ----
+  // pv: ページを開いた回数 / uu: その日に来た人数（匿名ID単位） / plays: ゲームを始めた回数
+  const statDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }); // YYYY-MM-DD（日本時間）
+  async function statHit(kind){
+    if (!(await waitFb())) return;
+    try{
+      const d = statDay(), inc = firebase.database.ServerValue.increment(1);
+      const up = {};
+      up[`soba/stats/${d}/${kind}`] = inc;
+      if (kind === 'pv') up[`soba/statsUU/${d}/${uid}`] = true;
+      await db.ref().update(up);
+    }catch(e){ console.warn('stat', e); }
+  }
+  async function showStats(){
+    document.body.innerHTML = '<div id="st" style="font:15px/1.6 sans-serif;padding:20px;max-width:520px;margin:auto">読み込み中…</div>';
+    const box = document.getElementById('st');
+    if (!(await waitFb())){ box.textContent = 'Firebaseに接続できませんでした'; return; }
+    try{
+      const [st, uu] = await Promise.all([
+        db.ref('soba/stats').orderByKey().limitToLast(30).once('value'),
+        db.ref('soba/statsUU').orderByKey().limitToLast(30).once('value'),
+      ]);
+      const S = st.val() || {}, U = uu.val() || {};
+      const days = Object.keys(S).sort().reverse();
+      let tot = { pv:0, uu:0, plays:0 };
+      const rows = days.map(d => {
+        const pv = S[d].pv || 0, pl = S[d].plays || 0, u = U[d] ? Object.keys(U[d]).length : 0;
+        tot.pv += pv; tot.uu += u; tot.plays += pl;
+        return `<tr><td>${d}</td><td>${pv}</td><td>${u}</td><td>${pl}</td></tr>`;
+      }).join('');
+      box.innerHTML = `<h2 style="margin:0 0 8px">極細そば切り名人 アクセス</h2>
+        <p style="color:#666;margin:0 0 12px">直近30日（日本時間）。人数は日ごとの合計なので、同じ人が2日来ると2人と数えます。</p>
+        <table style="border-collapse:collapse;width:100%" border="1" cellpadding="6">
+        <tr style="background:#eee"><th>日付</th><th>PV</th><th>人数</th><th>プレイ</th></tr>
+        <tr style="font-weight:bold"><td>合計</td><td>${tot.pv}</td><td>${tot.uu}</td><td>${tot.plays}</td></tr>
+        ${rows || '<tr><td colspan="4">まだデータがありません</td></tr>'}</table>`;
+    }catch(e){ box.textContent = '読み込み失敗：' + e.message + '（データベースのルールを確認してください）'; }
+  }
   let pending = [];
   function flushPending(){ const p = pending; pending = []; p.forEach(a => submitBest(...a)); }
   // path: scores / ta / one 。 lower=true なら小さいほど良い
@@ -1039,6 +1077,7 @@ const NEW_HOME = 'https://soba.emojiclash.com/';
   function startMode(m, gh){
     audio(); sfxClick();
     mode = m; ghost = m === 'ghost' ? gh : null;
+    statHit('plays');
     reset(); state = 'play'; bgmIntensity = 0;
     if (m === 'one') oneSpeed = 4 + Math.random()*3;
     only(null); hide('tutBar');
@@ -1610,6 +1649,7 @@ const NEW_HOME = 'https://soba.emojiclash.com/';
   // ---- 起動 ----
   reset(); resize(); updateHud(); requestAnimationFrame(loop);
   initFirebase();
+  if (new URLSearchParams(location.search).has('stats')) showStats(); else statHit('pv');
   function boot(){
     if (!myName) openName();
     else if (!store.get('soba_tut', false)) { only(null); startTutorial(); }
