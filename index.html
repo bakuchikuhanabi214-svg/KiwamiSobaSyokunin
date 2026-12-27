@@ -1009,7 +1009,7 @@ const NEW_HOME = 'https://soba.emojiclash.com/';
         const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(.35, ac.currentTime + .6); s.connect(g); g.connect(sfxBus); s.start(); amb = { s, g }; },
       ambOff: () => { if (!amb) return; const { s, g } = amb, t = ac.currentTime; amb = null; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .15); s.stop(t + 1); },
     };
-    const load = () => p = p || import('./soba3d.js?v=2').then(m => m.create({ canvas: $('movieCv'), el: $('movie'), sub: $('bubble'), fade: $('mvFade'), sfx, ver: '?v=2' })).then(a => api = a).catch(e => { console.warn('movie', e); return null; });
+    const load = () => p = p || import('./soba3d.js?v=3').then(m => m.create({ canvas: $('movieCv'), el: $('movie'), sub: $('bubble'), fade: $('mvFade'), sfx, ver: '?v=3' })).then(a => api = a).catch(e => { console.warn('movie', e); return null; });
     // 読み込みが遅い・失敗した時はムービーを飛ばしてゲームを始める
     const ready = ms => Promise.race([load(), new Promise(r => setTimeout(() => r(null), ms))]);
     const run = async (k, a, ms) => { if (!api){ $('movie').style.display = 'block'; $('mvFade').style.opacity = 1; $('bubble').style.display = 'block'; $('bubble').textContent = '仕込み中……'; }
